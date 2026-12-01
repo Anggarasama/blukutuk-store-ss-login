@@ -323,7 +323,7 @@
   var compressedBlob = null;  // hasil kompresi canvas (JPEG)
   var compressedBase64 = null;
   var deadlineTimer = null;   // interval countdown 1 detik di stage 2
-  var uploadExpired = false;  // true kalau jendela 12 jam habis saat di stage 2
+  var uploadExpired = false;  // true kalau jendela 15 jam habis saat di stage 2
 
   var FRIENDLY = {
     invalid_format: "Format nomor order tidak valid. Periksa kembali kode order kamu, contoh: BLK-20261130-XXXXXX.",
@@ -331,7 +331,7 @@
     not_paid: "Pesanan ini belum dibayar atau sudah dibatalkan. Screenshot login hanya bisa diunggah untuk pesanan yang sudah dibayar.",
     no_warranty: "Produk ini tidak memiliki garansi, jadi tidak perlu mengunggah screenshot login.",
     already_uploaded: "Screenshot untuk pesanan ini sudah pernah diunggah.",
-    expired: "Waktu upload SS login sudah kedaluwarsa. Batasnya 12 jam setelah pesanan dibuat, jadi garansi produk ini sudah tidak berlaku.",
+    expired: "Waktu upload SS login sudah kedaluwarsa. Batasnya 15 jam setelah pesanan dibuat, jadi garansi produk ini sudah tidak berlaku.",
     unavailable: "Layanan sedang tidak tersedia. Coba lagi sebentar lagi ya."
   };
 
@@ -350,7 +350,7 @@
     if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + " MB";
     return Math.max(1, Math.round(bytes / 1024)) + " KB";
   }
-  // ---------- Countdown batas upload 12 jam (WIB) ----------
+  // ---------- Countdown batas upload 15 jam (WIB) ----------
   function formatWib(ms) {
     try {
       return new Date(ms).toLocaleString("id-ID", {
