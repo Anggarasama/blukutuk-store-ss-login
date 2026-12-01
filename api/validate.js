@@ -8,17 +8,59 @@
 //   4. variants.warranty_days > 0 (join via orders.variant_id; fallback lookup
 //      via orders.variant_name bila variant_id null/tidak dikenal; bila tetap
 //      tidak dikenal -> dianggap tanpa garansi) -> { ok:false, reason:'no_warranty' }
-//   5. belum ada baris di ss_logins (DB SS terpisah) untuk order_code itu.
+//   5. masa upload belum kedaluwarsa: umur order (now - created_at) harus
+//      <= 12 jam. Lewat dari itu -> { ok:false, reason:'expired' } dan
+//      garansi dianggap hangus. created_at disimpan SQLite datetime('now')
+//      = UTC "YYYY-MM-DD HH:MM:SS"; diparse sebagai UTC. Batas inklusif:
+//      tepat 12 jam masih OK, 12 jam + 1 detik sudah expired. created_at
+//      kosong / tidak bisa diparse -> fail closed 'unavailable' + log.
+//   6. belum ada baris di ss_logins (DB SS terpisah) untuk order_code itu.
 //      Bila env DB SS hilang / DB SS tidak bisa dihubungi: LOG server-side dan
 //      FAIL CLOSED { ok:false, reason:'unavailable' } — jangan pernah loloskan
 //      upload tanpa pengecekan duplikat. -> { ok:false, reason:'already_uploaded' }
-// Sukses: { ok:true, order_code, product_name, variant_name, warranty_days }.
+// Sukses: { ok:true, order_code, product_name, variant_name, warranty_days,
+//   expires_at (ISO UTC), remaining_seconds }.
+// Urutan cek (sama persis dengan upload.js): format -> ada -> status ->
+//   garansi -> kedaluwarsa -> sudah diunggah.
 // Tidak ada nilai env / token / pesan error mentah yang pernah dikirim ke client.
 
 const { createClient } = require("@libsql/client");
 
 const ORDER_RE = /^BLK-\d{8}-[A-Z0-9]{6}$/;
 const PAID_STATUSES = ["paid", "delivered", "completed"];
+const SS_WINDOW_HOURS = 12;
+const SS_WINDOW_MS = SS_WINDOW_HOURS * 60 * 60 * 1000;
+
+// created_at dari Turso berbentuk "YYYY-MM-DD HH:MM:SS" (UTC, dari
+// datetime('now')). Parse sebagai UTC; kembalikan ms epoch atau null bila
+// kosong / tidak dikenali.
+function parseCreatedAtUtc(value) {
+  if (typeof value !== "string") return null;
+  var s = value.trim();
+  if (!s) return null;
+  var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(\.\d+)?$/.exec(s);
+  if (m) {
+    var ms = Date.UTC(
+      Number(m[1]), Number(m[2]) - 1, Number(m[3]),
+      Number(m[4]), Number(m[5]), Number(m[6])
+    );
+    return Number.isNaN(ms) ? null : ms;
+  }
+  var parsed = Date.parse(s);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+// { invalid:true } | { expired:true, expiresAtMs } |
+// { expired:false, expiresAtMs, remainingMs }.
+// Expired iff umur order STRICTLY LEBIH dari 12 jam (tepat 12 jam masih OK).
+function checkExpiry(createdAt, nowMs) {
+  var createdMs = parseCreatedAtUtc(createdAt);
+  if (createdMs === null) return { invalid: true };
+  var expiresAtMs = createdMs + SS_WINDOW_MS;
+  var remainingMs = expiresAtMs - nowMs;
+  if (remainingMs < 0) return { expired: true, expiresAtMs: expiresAtMs };
+  return { expired: false, expiresAtMs: expiresAtMs, remainingMs: remainingMs };
+}
 
 let mainClient = null;
 let ssClient = null;
@@ -102,7 +144,7 @@ module.exports = async function handler(req, res) {
   try {
     const main = getMainClient();
     const r = await main.execute({
-      sql: "SELECT code, product_name, variant_name, variant_id, status FROM orders WHERE code = ? LIMIT 1",
+      sql: "SELECT code, product_name, variant_name, variant_id, status, created_at FROM orders WHERE code = ? LIMIT 1",
       args: [orderCode],
     });
     order = r.rows.length > 0 ? r.rows[0] : null;
@@ -140,7 +182,19 @@ module.exports = async function handler(req, res) {
     return json(res, 200, { ok: false, reason: "no_warranty" });
   }
 
-  // (5) Belum pernah upload — FAIL CLOSED bila DB SS tidak tersedia
+  // (5) Masa upload belum kedaluwarsa (maks 12 jam sejak order dibuat)
+  var nowMs = Date.now();
+  var expiry = checkExpiry(order.created_at, nowMs);
+  if (expiry.invalid) {
+    console.error("[validate] created_at_invalid order_code=%s created_at=%s (fail closed)", orderCode, order.created_at);
+    return json(res, 200, { ok: false, reason: "unavailable" });
+  }
+  if (expiry.expired) {
+    console.error("[validate] expired order_code=%s created_at=%s age_ms=%d", orderCode, order.created_at, nowMs - parseCreatedAtUtc(order.created_at));
+    return json(res, 200, { ok: false, reason: "expired" });
+  }
+
+  // (6) Belum pernah upload — FAIL CLOSED bila DB SS tidak tersedia
   const ss = getSsClient();
   if (!ss) {
     console.error("[validate] ss_db_env_missing order_code=%s (fail closed)", orderCode);
@@ -166,5 +220,7 @@ module.exports = async function handler(req, res) {
     product_name: order.product_name || "",
     variant_name: order.variant_name || "",
     warranty_days: Number(warrantyDays),
+    expires_at: new Date(expiry.expiresAtMs).toISOString(),
+    remaining_seconds: Math.max(0, Math.floor(expiry.remainingMs / 1000)),
   });
 };

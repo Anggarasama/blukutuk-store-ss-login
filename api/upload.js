@@ -5,6 +5,12 @@
 // Aturan:
 //   - mime harus image/jpeg | image/png | image/webp
 //   - hasil decode base64 <= 1 MB (hard cap; client sudah mengompresi lebih dulu)
+//   - masa upload maks 12 jam sejak order dibuat (orders.created_at, UTC
+//     "YYYY-MM-DD HH:MM:SS"); lewat dari itu -> { ok:false, reason:'expired' }
+//     dan garansi hangus. Batas inklusif: tepat 12 jam masih OK. created_at
+//     kosong / tidak bisa diparse -> fail closed 'unavailable' + log.
+//     Urutan cek (sama persis dengan validate.js): format -> ada -> status ->
+//     garansi -> kedaluwarsa -> sudah diunggah.
 //   - Blob key: ss-login/<ORDER_CODE>-<timestamp>.<ext>, access 'public'
 //   - insert ke ss_logins (order_code UNIQUE); konflik UNIQUE ->
 //     { ok:false, reason:'already_uploaded' }
@@ -20,6 +26,39 @@ const { put } = require("@vercel/blob");
 
 const ORDER_RE = /^BLK-\d{8}-[A-Z0-9]{6}$/;
 const PAID_STATUSES = ["paid", "delivered", "completed"];
+const SS_WINDOW_HOURS = 12;
+const SS_WINDOW_MS = SS_WINDOW_HOURS * 60 * 60 * 1000;
+
+// created_at dari Turso berbentuk "YYYY-MM-DD HH:MM:SS" (UTC, dari
+// datetime('now')). Parse sebagai UTC; kembalikan ms epoch atau null bila
+// kosong / tidak dikenali.
+function parseCreatedAtUtc(value) {
+  if (typeof value !== "string") return null;
+  var s = value.trim();
+  if (!s) return null;
+  var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(\.\d+)?$/.exec(s);
+  if (m) {
+    var ms = Date.UTC(
+      Number(m[1]), Number(m[2]) - 1, Number(m[3]),
+      Number(m[4]), Number(m[5]), Number(m[6])
+    );
+    return Number.isNaN(ms) ? null : ms;
+  }
+  var parsed = Date.parse(s);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+// { invalid:true } | { expired:true, expiresAtMs } |
+// { expired:false, expiresAtMs, remainingMs }.
+// Expired iff umur order STRICTLY LEBIH dari 12 jam (tepat 12 jam masih OK).
+function checkExpiry(createdAt, nowMs) {
+  var createdMs = parseCreatedAtUtc(createdAt);
+  if (createdMs === null) return { invalid: true };
+  var expiresAtMs = createdMs + SS_WINDOW_MS;
+  var remainingMs = expiresAtMs - nowMs;
+  if (remainingMs < 0) return { expired: true, expiresAtMs: expiresAtMs };
+  return { expired: false, expiresAtMs: expiresAtMs, remainingMs: remainingMs };
+}
 const ALLOWED_MIME = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -99,7 +138,7 @@ async function lookupWarrantyDays(main, order) {
   return null;
 }
 
-// Menjalankan ulang keempat aturan validate di server.
+// Menjalankan ulang keenam aturan validate di server.
 // Mengembalikan { ok:true, order } atau { ok:false, reason }.
 async function validateOrderServerSide(orderCode) {
   // (1) Format
@@ -112,7 +151,7 @@ async function validateOrderServerSide(orderCode) {
   try {
     const main = getMainClient();
     const r = await main.execute({
-      sql: "SELECT code, channel, buyer_id, product_name, variant_name, variant_id, status FROM orders WHERE code = ? LIMIT 1",
+      sql: "SELECT code, channel, buyer_id, product_name, variant_name, variant_id, status, created_at FROM orders WHERE code = ? LIMIT 1",
       args: [orderCode],
     });
     order = r.rows.length > 0 ? r.rows[0] : null;
@@ -150,7 +189,19 @@ async function validateOrderServerSide(orderCode) {
     return { ok: false, reason: "no_warranty" };
   }
 
-  // (5) Duplikat — FAIL CLOSED bila DB SS tidak tersedia
+  // (5) Masa upload belum kedaluwarsa (maks 12 jam sejak order dibuat)
+  var nowMs = Date.now();
+  var expiry = checkExpiry(order.created_at, nowMs);
+  if (expiry.invalid) {
+    console.error("[upload] created_at_invalid order_code=%s created_at=%s (fail closed)", orderCode, order.created_at);
+    return { ok: false, reason: "unavailable" };
+  }
+  if (expiry.expired) {
+    console.error("[upload] expired order_code=%s created_at=%s age_ms=%d", orderCode, order.created_at, nowMs - parseCreatedAtUtc(order.created_at));
+    return { ok: false, reason: "expired" };
+  }
+
+  // (6) Duplikat — FAIL CLOSED bila DB SS tidak tersedia
   const ss = getSsClient();
   if (!ss) {
     console.error("[upload] ss_db_env_missing order_code=%s (fail closed)", orderCode);
@@ -221,7 +272,7 @@ module.exports = async function handler(req, res) {
     return json(res, 200, { ok: false, reason: "unavailable" });
   }
 
-  // Validasi ulang keempat aturan di server (jangan percaya client)
+  // Validasi ulang keenam aturan di server (jangan percaya client)
   const check = await validateOrderServerSide(orderCode);
   if (!check.ok) {
     return json(res, 200, { ok: false, reason: check.reason });
