@@ -9,10 +9,10 @@
 //      via orders.variant_name bila variant_id null/tidak dikenal; bila tetap
 //      tidak dikenal -> dianggap tanpa garansi) -> { ok:false, reason:'no_warranty' }
 //   5. masa upload belum kedaluwarsa: umur order (now - created_at) harus
-//      <= 12 jam. Lewat dari itu -> { ok:false, reason:'expired' } dan
+//      <= 15 jam. Lewat dari itu -> { ok:false, reason:'expired' } dan
 //      garansi dianggap hangus. created_at disimpan SQLite datetime('now')
 //      = UTC "YYYY-MM-DD HH:MM:SS"; diparse sebagai UTC. Batas inklusif:
-//      tepat 12 jam masih OK, 12 jam + 1 detik sudah expired. created_at
+//      tepat 15 jam masih OK, 15 jam + 1 detik sudah expired. created_at
 //      kosong / tidak bisa diparse -> fail closed 'unavailable' + log.
 //   6. belum ada baris di ss_logins (DB SS terpisah) untuk order_code itu.
 //      Bila env DB SS hilang / DB SS tidak bisa dihubungi: LOG server-side dan
@@ -28,7 +28,7 @@ const { createClient } = require("@libsql/client");
 
 const ORDER_RE = /^BLK-\d{8}-[A-Z0-9]{6}$/;
 const PAID_STATUSES = ["paid", "delivered", "completed"];
-const SS_WINDOW_HOURS = 12;
+const SS_WINDOW_HOURS = 15;
 const SS_WINDOW_MS = SS_WINDOW_HOURS * 60 * 60 * 1000;
 
 // created_at dari Turso berbentuk "YYYY-MM-DD HH:MM:SS" (UTC, dari
@@ -52,7 +52,7 @@ function parseCreatedAtUtc(value) {
 
 // { invalid:true } | { expired:true, expiresAtMs } |
 // { expired:false, expiresAtMs, remainingMs }.
-// Expired iff umur order STRICTLY LEBIH dari 12 jam (tepat 12 jam masih OK).
+// Expired iff umur order STRICTLY LEBIH dari 15 jam (tepat 15 jam masih OK).
 function checkExpiry(createdAt, nowMs) {
   var createdMs = parseCreatedAtUtc(createdAt);
   if (createdMs === null) return { invalid: true };
@@ -182,7 +182,7 @@ module.exports = async function handler(req, res) {
     return json(res, 200, { ok: false, reason: "no_warranty" });
   }
 
-  // (5) Masa upload belum kedaluwarsa (maks 12 jam sejak order dibuat)
+  // (5) Masa upload belum kedaluwarsa (maks 15 jam sejak order dibuat)
   var nowMs = Date.now();
   var expiry = checkExpiry(order.created_at, nowMs);
   if (expiry.invalid) {

@@ -5,9 +5,9 @@
 // Aturan:
 //   - mime harus image/jpeg | image/png | image/webp
 //   - hasil decode base64 <= 1 MB (hard cap; client sudah mengompresi lebih dulu)
-//   - masa upload maks 12 jam sejak order dibuat (orders.created_at, UTC
+//   - masa upload maks 15 jam sejak order dibuat (orders.created_at, UTC
 //     "YYYY-MM-DD HH:MM:SS"); lewat dari itu -> { ok:false, reason:'expired' }
-//     dan garansi hangus. Batas inklusif: tepat 12 jam masih OK. created_at
+//     dan garansi hangus. Batas inklusif: tepat 15 jam masih OK. created_at
 //     kosong / tidak bisa diparse -> fail closed 'unavailable' + log.
 //     Urutan cek (sama persis dengan validate.js): format -> ada -> status ->
 //     garansi -> kedaluwarsa -> sudah diunggah.
@@ -26,7 +26,7 @@ const { put } = require("@vercel/blob");
 
 const ORDER_RE = /^BLK-\d{8}-[A-Z0-9]{6}$/;
 const PAID_STATUSES = ["paid", "delivered", "completed"];
-const SS_WINDOW_HOURS = 12;
+const SS_WINDOW_HOURS = 15;
 const SS_WINDOW_MS = SS_WINDOW_HOURS * 60 * 60 * 1000;
 
 // created_at dari Turso berbentuk "YYYY-MM-DD HH:MM:SS" (UTC, dari
@@ -50,7 +50,7 @@ function parseCreatedAtUtc(value) {
 
 // { invalid:true } | { expired:true, expiresAtMs } |
 // { expired:false, expiresAtMs, remainingMs }.
-// Expired iff umur order STRICTLY LEBIH dari 12 jam (tepat 12 jam masih OK).
+// Expired iff umur order STRICTLY LEBIH dari 15 jam (tepat 15 jam masih OK).
 function checkExpiry(createdAt, nowMs) {
   var createdMs = parseCreatedAtUtc(createdAt);
   if (createdMs === null) return { invalid: true };
@@ -189,7 +189,7 @@ async function validateOrderServerSide(orderCode) {
     return { ok: false, reason: "no_warranty" };
   }
 
-  // (5) Masa upload belum kedaluwarsa (maks 12 jam sejak order dibuat)
+  // (5) Masa upload belum kedaluwarsa (maks 15 jam sejak order dibuat)
   var nowMs = Date.now();
   var expiry = checkExpiry(order.created_at, nowMs);
   if (expiry.invalid) {
