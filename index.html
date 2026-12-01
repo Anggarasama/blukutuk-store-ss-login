@@ -149,6 +149,15 @@
     border-radius: 999px;
     margin-top: 8px;
   }
+  .deadline {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--card-border);
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .deadline strong { color: var(--accent); }
+  .deadline.urgent strong { color: var(--danger-text); }
   .picker {
     display: block;
     width: 100%;
@@ -163,6 +172,8 @@
     cursor: pointer;
   }
   .picker:hover { border-color: var(--accent); color: var(--text); }
+  .picker.disabled { opacity: .5; cursor: not-allowed; }
+  .picker.disabled:hover { border-color: var(--card-border); color: var(--muted); }
   .picker .icon { font-size: 28px; display: block; margin-bottom: 6px; }
   input[type="file"] { display: none; }
   .preview { display: none; margin-top: 16px; text-align: center; }
@@ -244,6 +255,10 @@
         <dt>Order</dt><dd><code id="sum-code">—</code></dd>
       </dl>
       <span class="badge" id="sum-warranty">Garansi — hari</span>
+      <div class="deadline hidden" id="deadline-box">
+        <div>Batas upload: <strong id="deadline-text">—</strong></div>
+        <div>Sisa waktu: <strong id="countdown-text">—</strong></div>
+      </div>
     </div>
 
     <form id="form-upload" novalidate>
@@ -307,6 +322,8 @@
   var verifiedOrder = null;   // kode order yang sudah lolos validasi
   var compressedBlob = null;  // hasil kompresi canvas (JPEG)
   var compressedBase64 = null;
+  var deadlineTimer = null;   // interval countdown 1 detik di stage 2
+  var uploadExpired = false;  // true kalau jendela 12 jam habis saat di stage 2
 
   var FRIENDLY = {
     invalid_format: "Format nomor order tidak valid. Periksa kembali kode order kamu, contoh: BLK-20261130-XXXXXX.",
@@ -314,6 +331,7 @@
     not_paid: "Pesanan ini belum dibayar atau sudah dibatalkan. Screenshot login hanya bisa diunggah untuk pesanan yang sudah dibayar.",
     no_warranty: "Produk ini tidak memiliki garansi, jadi tidak perlu mengunggah screenshot login.",
     already_uploaded: "Screenshot untuk pesanan ini sudah pernah diunggah.",
+    expired: "Waktu upload SS login sudah kedaluwarsa. Batasnya 12 jam setelah pesanan dibuat, jadi garansi produk ini sudah tidak berlaku.",
     unavailable: "Layanan sedang tidak tersedia. Coba lagi sebentar lagi ya."
   };
 
@@ -331,6 +349,60 @@
   function formatKB(bytes) {
     if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + " MB";
     return Math.max(1, Math.round(bytes / 1024)) + " KB";
+  }
+  // ---------- Countdown batas upload 12 jam (WIB) ----------
+  function formatWib(ms) {
+    try {
+      return new Date(ms).toLocaleString("id-ID", {
+        timeZone: "Asia/Jakarta",
+        weekday: "long", day: "numeric", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit"
+      }) + " WIB";
+    } catch (_e) {
+      return new Date(ms).toISOString();
+    }
+  }
+  function formatRemaining(ms) {
+    var totalSec = Math.max(0, Math.floor(ms / 1000));
+    var h = Math.floor(totalSec / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    if (h > 0) return h + " jam " + m + " mnt " + s + " dtk";
+    if (m > 0) return m + " mnt " + s + " dtk";
+    return s + " dtk";
+  }
+  function stopDeadlineTimer() {
+    if (deadlineTimer) { clearInterval(deadlineTimer); deadlineTimer = null; }
+  }
+  function expireUpload() {
+    uploadExpired = true;
+    stopDeadlineTimer();
+    var cd = document.getElementById("countdown-text");
+    if (cd) cd.textContent = "habis";
+    photoInput.disabled = true;
+    document.getElementById("picker-label").classList.add("disabled");
+    btnUpload.disabled = true;
+    showError(error2, FRIENDLY.expired);
+  }
+  function startDeadlineTimer(expiresAtMs) {
+    stopDeadlineTimer();
+    uploadExpired = false;
+    photoInput.disabled = false;
+    document.getElementById("picker-label").classList.remove("disabled");
+    var box = document.getElementById("deadline-box");
+    var dl = document.getElementById("deadline-text");
+    var cd = document.getElementById("countdown-text");
+    if (!expiresAtMs || !box || !dl || !cd) return;
+    box.classList.remove("hidden");
+    dl.textContent = formatWib(expiresAtMs);
+    var tick = function () {
+      var remain = expiresAtMs - Date.now();
+      if (remain <= 0) { expireUpload(); return; }
+      cd.textContent = formatRemaining(remain);
+      box.classList.toggle("urgent", remain < 60 * 60 * 1000);
+    };
+    tick();
+    deadlineTimer = setInterval(tick, 1000);
   }
   function setLoading(btn, loading, label) {
     btn.disabled = loading;
@@ -365,6 +437,9 @@
         document.getElementById("sum-code").textContent = data.order_code;
         document.getElementById("sum-warranty").textContent =
           "Garansi " + data.warranty_days + " hari";
+        var expiresAtMs = data.expires_at ? Date.parse(data.expires_at) : NaN;
+        if (!Number.isNaN(expiresAtMs)) startDeadlineTimer(expiresAtMs);
+        else document.getElementById("deadline-box").classList.add("hidden");
         stage1.classList.add("hidden");
         stage2.classList.remove("hidden");
         stage2.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -492,6 +567,10 @@
   // ---------- Stage 2: upload ----------
   formUpload.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (uploadExpired) {
+      showError(error2, FRIENDLY.expired);
+      return;
+    }
     if (!verifiedOrder || !compressedBase64) {
       showError(error2, "Pilih foto screenshot dulu ya.");
       return;
@@ -521,6 +600,7 @@
           return;
         }
         document.getElementById("success-code").textContent = data.order_code;
+        stopDeadlineTimer();
         stage2.classList.add("hidden");
         stageSuccess.classList.remove("hidden");
         stageSuccess.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -533,6 +613,8 @@
   });
 
   btnBack.addEventListener("click", function () {
+    stopDeadlineTimer();
+    uploadExpired = false;
     verifiedOrder = null;
     compressedBlob = null;
     compressedBase64 = null;
@@ -547,6 +629,8 @@
   });
 
   btnAgain.addEventListener("click", function () {
+    stopDeadlineTimer();
+    uploadExpired = false;
     verifiedOrder = null;
     compressedBlob = null;
     compressedBase64 = null;
