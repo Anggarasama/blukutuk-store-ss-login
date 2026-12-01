@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Upload Screenshot Login — Blukutuk³ Store</title>
+<meta name="description" content="Unggah screenshot login untuk klaim garansi pesanan Blukutuk³ Store.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #171008;
+    --bg-soft: #211709;
+    --card: #261b0e;
+    --card-border: #3d2c17;
+    --text: #f5ead9;
+    --muted: #b8a88f;
+    --accent: #ffb020;
+    --accent-dark: #e08e00;
+    --accent-text: #241600;
+    --danger-bg: #3a1712;
+    --danger-border: #7a2e22;
+    --danger-text: #ffb4a2;
+    --success: #4ade80;
+    --success-bg: #122b1a;
+    --success-border: #1f5c33;
+    --radius: 16px;
+  }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.55;
+    padding: 20px 16px 48px;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  header { text-align: center; margin: 12px 0 24px; }
+  .logo {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: .3px;
+    color: var(--text);
+  }
+  .logo span { color: var(--accent); }
+  .tagline { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 22px 20px;
+    margin-bottom: 16px;
+  }
+  h1 { font-size: 20px; margin-bottom: 6px; }
+  h2 { font-size: 18px; margin-bottom: 6px; }
+  p { font-size: 15px; color: var(--muted); }
+  p strong { color: var(--text); }
+  .step {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 16px 0 6px;
+  }
+  input[type="text"] {
+    width: 100%;
+    padding: 13px 14px;
+    font-size: 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--text);
+    background: var(--bg-soft);
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  input[type="text"]::placeholder { color: #7a6a52; text-transform: none; letter-spacing: 0; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 14px 16px;
+    margin-top: 18px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: inherit;
+    color: var(--accent-text);
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .btn:hover { background: #ffc44d; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    margin-top: 10px;
+  }
+  .btn-secondary:hover { background: rgba(255, 176, 32, .08); }
+  .alert {
+    display: none;
+    padding: 13px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    margin-top: 16px;
+    border: 1px solid;
+  }
+  .alert.show { display: block; }
+  .alert-error { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+  .alert-success { background: var(--success-bg); border-color: var(--success-border); color: #b7f0c8; }
+  .summary {
+    background: var(--bg-soft);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 14px;
+    font-size: 15px;
+  }
+  .summary dl { display: grid; grid-template-columns: 96px 1fr; row-gap: 6px; }
+  .summary dt { color: var(--muted); font-size: 14px; }
+  .summary dd { font-weight: 600; }
+  .summary dd code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+    background: rgba(255, 176, 32, .12);
+    padding: 1px 6px;
+    border-radius: 6px;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    background: rgba(255, 176, 32, .12);
+    border: 1px solid rgba(255, 176, 32, .35);
+    padding: 2px 10px;
+    border-radius: 999px;
+    margin-top: 8px;
+  }
+  .picker {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 26px 16px;
+    text-align: center;
+    border: 2px dashed var(--card-border);
+    border-radius: 12px;
+    background: var(--bg-soft);
+    color: var(--muted);
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .picker:hover { border-color: var(--accent); color: var(--text); }
+  .picker .icon { font-size: 28px; display: block; margin-bottom: 6px; }
+  input[type="file"] { display: none; }
+  .preview { display: none; margin-top: 16px; text-align: center; }
+  .preview.show { display: block; }
+  .preview img {
+    max-width: 100%;
+    max-height: 320px;
+    border-radius: 12px;
+    border: 1px solid var(--card-border);
+  }
+  .preview .file-info { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .success-check {
+    width: 72px; height: 72px;
+    margin: 8px auto 16px;
+    border-radius: 50%;
+    background: var(--success-bg);
+    border: 2px solid var(--success-border);
+    color: var(--success);
+    font-size: 36px;
+    line-height: 68px;
+    text-align: center;
+  }
+  .center { text-align: center; }
+  .center p { margin-bottom: 8px; }
+  .center code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: rgba(255, 176, 32, .12);
+    padding: 2px 8px;
+    border-radius: 6px;
+    color: var(--text);
+  }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 8px; }
+  footer a { color: var(--accent); text-decoration: none; }
+  .hidden { display: none !important; }
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(36, 22, 0, .3);
+    border-top-color: var(--accent-text);
+    border-radius: 50%;
+    vertical-align: -3px;
+    margin-right: 8px;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Blukutuk<span>³</span> Store</div>
+    <div class="tagline">Upload Screenshot Login &bull; Klaim Garansi</div>
+  </header>
+
+  <!-- STAGE 1: cek nomor order -->
+  <section class="card" id="stage1">
+    <span class="step">Langkah 1 dari 2</span>
+    <h1>Cek Nomor Pesanan</h1>
+    <p>Masukkan nomor order kamu untuk memastikan pesananmu memiliki garansi dan belum pernah mengunggah screenshot.</p>
+    <form id="form-check" novalidate>
+      <label for="order-code">Nomor Order</label>
+      <input type="text" id="order-code" name="order-code" placeholder="BLK-20261130-XXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20">
+      <div class="hint">Nomor order ada di pesan pengiriman akun kamu, contoh: BLK-20261130-T5D7NC</div>
+      <div class="alert alert-error" id="error-stage1" role="alert"></div>
+      <button type="submit" class="btn" id="btn-check">Cek Pesanan</button>
+    </form>
+  </section>
+
+  <!-- STAGE 2: upload foto -->
+  <section class="card hidden" id="stage2">
+    <span class="step">Langkah 2 dari 2</span>
+    <h2>Upload Screenshot Login</h2>
+    <p>Pesananmu terverifikasi. Unggah screenshot yang menunjukkan kamu sudah berhasil login ke akun.</p>
+
+    <div class="summary" id="order-summary">
+      <dl>
+        <dt>Produk</dt><dd id="sum-product">—</dd>
+        <dt>Varian</dt><dd id="sum-variant">—</dd>
+        <dt>Order</dt><dd><code id="sum-code">—</code></dd>
+      </dl>
+      <span class="badge" id="sum-warranty">Garansi — hari</span>
+    </div>
+
+    <form id="form-upload" novalidate>
+      <label class="picker" for="photo-input" id="picker-label">
+        <span class="icon">&#128247;</span>
+        <span id="picker-text">Pilih Foto Screenshot</span><br>
+        <span style="font-size:13px">Bisa dari galeri atau langsung dari kamera</span>
+      </label>
+      <input type="file" id="photo-input" accept="image/*">
+      <div class="preview" id="preview-box">
+        <img id="preview-img" alt="Pratinjau screenshot login">
+        <div class="file-info" id="file-info"></div>
+      </div>
+      <div class="alert alert-error" id="error-stage2" role="alert"></div>
+      <button type="submit" class="btn" id="btn-upload" disabled>Upload Screenshot</button>
+      <button type="button" class="btn btn-secondary" id="btn-back">Ganti Nomor Order</button>
+    </form>
+  </section>
+
+  <!-- SUCCESS -->
+  <section class="card hidden center" id="stage-success">
+    <div class="success-check">&#10003;</div>
+    <h2>Screenshot Diterima</h2>
+    <p>Terima kasih! Screenshot login untuk order <code id="success-code">—</code> sudah kami terima.</p>
+    <p>Toko akan memeriksa screenshot kamu untuk keperluan garansi. Simpan nomor order ini baik-baik ya.</p>
+    <button type="button" class="btn btn-secondary" id="btn-again">Upload Pesanan Lain</button>
+  </section>
+
+  <footer>
+    Blukutuk&sup3; Store &bull; Screenshot hanya dipakai untuk keperluan garansi.<br>
+    Butuh bantuan? Hubungi admin toko.
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var MAX_INPUT_BYTES = 5 * 1024 * 1024;      // 5 MB input mentah
+  var MAX_COMPRESSED_BYTES = 700 * 1024;      // ~700 KB batas akhir setelah kompresi
+  var MAX_SIDE = 1280;                        // sisi terpanjang maks 1280px
+
+  var stage1 = document.getElementById("stage1");
+  var stage2 = document.getElementById("stage2");
+  var stageSuccess = document.getElementById("stage-success");
+  var formCheck = document.getElementById("form-check");
+  var formUpload = document.getElementById("form-upload");
+  var orderInput = document.getElementById("order-code");
+  var btnCheck = document.getElementById("btn-check");
+  var btnUpload = document.getElementById("btn-upload");
+  var btnBack = document.getElementById("btn-back");
+  var btnAgain = document.getElementById("btn-again");
+  var error1 = document.getElementById("error-stage1");
+  var error2 = document.getElementById("error-stage2");
+  var photoInput = document.getElementById("photo-input");
+  var pickerText = document.getElementById("picker-text");
+  var previewBox = document.getElementById("preview-box");
+  var previewImg = document.getElementById("preview-img");
+  var fileInfo = document.getElementById("file-info");
+
+  var verifiedOrder = null;   // kode order yang sudah lolos validasi
+  var compressedBlob = null;  // hasil kompresi canvas (JPEG)
+  var compressedBase64 = null;
+
+  var FRIENDLY = {
+    invalid_format: "Format nomor order tidak valid. Periksa kembali kode order kamu, contoh: BLK-20261130-XXXXXX.",
+    not_found: "Nomor order tidak ditemukan. Periksa kembali kode order kamu.",
+    not_paid: "Pesanan ini belum dibayar atau sudah dibatalkan. Screenshot login hanya bisa diunggah untuk pesanan yang sudah dibayar.",
+    no_warranty: "Produk ini tidak memiliki garansi, jadi tidak perlu mengunggah screenshot login.",
+    already_uploaded: "Screenshot untuk pesanan ini sudah pernah diunggah.",
+    unavailable: "Layanan sedang tidak tersedia. Coba lagi sebentar lagi ya."
+  };
+
+  function showError(el, msg) {
+    el.textContent = msg;
+    el.classList.add("show");
+  }
+  function hideError(el) {
+    el.textContent = "";
+    el.classList.remove("show");
+  }
+  function normalizeCode(raw) {
+    return (raw || "").trim().toUpperCase();
+  }
+  function formatKB(bytes) {
+    if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    return Math.max(1, Math.round(bytes / 1024)) + " KB";
+  }
+  function setLoading(btn, loading, label) {
+    btn.disabled = loading;
+    btn.innerHTML = loading
+      ? '<span class="spinner"></span>Memproses...'
+      : label;
+  }
+
+  // ---------- Stage 1: validasi nomor order ----------
+  function verifyOrder(code, done) {
+    hideError(error1);
+    setLoading(btnCheck, true);
+    fetch("/api/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order_code: code })
+    })
+      .then(function (res) { return res.json().catch(function () { return null; }); })
+      .then(function (data) {
+        setLoading(btnCheck, false, "Cek Pesanan");
+        if (!data || typeof data.ok !== "boolean") {
+          showError(error1, FRIENDLY.unavailable);
+          return;
+        }
+        if (!data.ok) {
+          showError(error1, FRIENDLY[data.reason] || FRIENDLY.unavailable);
+          return;
+        }
+        verifiedOrder = data.order_code;
+        document.getElementById("sum-product").textContent = data.product_name || "-";
+        document.getElementById("sum-variant").textContent = data.variant_name || "-";
+        document.getElementById("sum-code").textContent = data.order_code;
+        document.getElementById("sum-warranty").textContent =
+          "Garansi " + data.warranty_days + " hari";
+        stage1.classList.add("hidden");
+        stage2.classList.remove("hidden");
+        stage2.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (done) done();
+      })
+      .catch(function () {
+        setLoading(btnCheck, false, "Cek Pesanan");
+        showError(error1, FRIENDLY.unavailable);
+      });
+  }
+
+  formCheck.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var code = normalizeCode(orderInput.value);
+    orderInput.value = code;
+    if (!code) {
+      showError(error1, "Masukkan nomor order kamu dulu ya.");
+      return;
+    }
+    verifyOrder(code);
+  });
+
+  // Prefill + auto-verify dari ?order=BLK-...
+  (function prefill() {
+    var params = new URLSearchParams(window.location.search);
+    var q = normalizeCode(params.get("order"));
+    if (q) {
+      orderInput.value = q;
+      verifyOrder(q);
+    }
+  })();
+
+  // ---------- Stage 2: pilih + kompres foto ----------
+  function compressImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * scale));
+        var ch = Math.max(1, Math.round(h * scale));
+        var canvas = document.createElement("canvas");
+        canvas.width = cw;
+        canvas.height = ch;
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, cw, ch);
+        // Coba kualitas 0.82 dulu (target ~500 KB); kalau masih > 700 KB, coba 0.65.
+        canvas.toBlob(function (blob82) {
+          if (!blob82) { reject(new Error("compress_failed")); return; }
+          if (blob82.size <= MAX_COMPRESSED_BYTES) { resolve(blob82); return; }
+          canvas.toBlob(function (blob65) {
+            if (!blob65) { reject(new Error("compress_failed")); return; }
+            resolve(blob65); // pemanggil yang menilai apakah masih terlalu besar
+          }, "image/jpeg", 0.65);
+        }, "image/jpeg", 0.82);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("load_failed"));
+      };
+      img.src = url;
+    });
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var dataUrl = String(reader.result || "");
+        resolve(dataUrl.split(",")[1] || "");
+      };
+      reader.onerror = function () { reject(new Error("read_failed")); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  photoInput.addEventListener("change", function () {
+    hideError(error2);
+    compressedBlob = null;
+    compressedBase64 = null;
+    btnUpload.disabled = true;
+    previewBox.classList.remove("show");
+    var file = photoInput.files && photoInput.files[0];
+    if (!file) { pickerText.textContent = "Pilih Foto Screenshot"; return; }
+
+    if (!file.type || file.type.indexOf("image/") !== 0) {
+      showError(error2, "File yang dipilih bukan gambar. Pilih foto screenshot (JPG, PNG, atau WebP) ya.");
+      photoInput.value = "";
+      return;
+    }
+    if (file.size > MAX_INPUT_BYTES) {
+      showError(error2, "Foto terlalu besar (maksimal 5 MB). Coba foto lain atau kecilkan dulu ukurannya ya.");
+      photoInput.value = "";
+      return;
+    }
+
+    pickerText.textContent = "Memproses foto...";
+    compressImage(file)
+      .then(function (blob) {
+        if (blob.size > MAX_COMPRESSED_BYTES) {
+          showError(error2, "Foto terlalu besar meski sudah dikompresi. Coba foto dengan resolusi lebih kecil ya.");
+          photoInput.value = "";
+          pickerText.textContent = "Pilih Foto Screenshot";
+          return null;
+        }
+        return blobToBase64(blob).then(function (b64) {
+          compressedBlob = blob;
+          compressedBase64 = b64;
+          previewImg.src = URL.createObjectURL(blob);
+          fileInfo.textContent = file.name + "  •  " + formatKB(blob.size) + " setelah dikompresi";
+          previewBox.classList.add("show");
+          pickerText.textContent = "Ganti Foto";
+          btnUpload.disabled = false;
+        });
+      })
+      .catch(function () {
+        showError(error2, "Foto tidak bisa diproses. Coba foto lain ya.");
+        photoInput.value = "";
+        pickerText.textContent = "Pilih Foto Screenshot";
+      });
+  });
+
+  // ---------- Stage 2: upload ----------
+  formUpload.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!verifiedOrder || !compressedBase64) {
+      showError(error2, "Pilih foto screenshot dulu ya.");
+      return;
+    }
+    hideError(error2);
+    btnUpload.disabled = true;
+    btnUpload.innerHTML = '<span class="spinner"></span>Mengunggah...';
+    fetch("/api/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        order_code: verifiedOrder,
+        image_base64: compressedBase64,
+        mime: "image/jpeg"
+      })
+    })
+      .then(function (res) { return res.json().catch(function () { return null; }); })
+      .then(function (data) {
+        btnUpload.disabled = false;
+        btnUpload.textContent = "Upload Screenshot";
+        if (!data || typeof data.ok !== "boolean") {
+          showError(error2, FRIENDLY.unavailable);
+          return;
+        }
+        if (!data.ok) {
+          showError(error2, FRIENDLY[data.reason] || FRIENDLY.unavailable);
+          return;
+        }
+        document.getElementById("success-code").textContent = data.order_code;
+        stage2.classList.add("hidden");
+        stageSuccess.classList.remove("hidden");
+        stageSuccess.scrollIntoView({ behavior: "smooth", block: "start" });
+      })
+      .catch(function () {
+        btnUpload.disabled = false;
+        btnUpload.textContent = "Upload Screenshot";
+        showError(error2, FRIENDLY.unavailable);
+      });
+  });
+
+  btnBack.addEventListener("click", function () {
+    verifiedOrder = null;
+    compressedBlob = null;
+    compressedBase64 = null;
+    photoInput.value = "";
+    previewBox.classList.remove("show");
+    pickerText.textContent = "Pilih Foto Screenshot";
+    btnUpload.disabled = true;
+    hideError(error2);
+    stage2.classList.add("hidden");
+    stage1.classList.remove("hidden");
+    orderInput.focus();
+  });
+
+  btnAgain.addEventListener("click", function () {
+    verifiedOrder = null;
+    compressedBlob = null;
+    compressedBase64 = null;
+    photoInput.value = "";
+    orderInput.value = "";
+    previewBox.classList.remove("show");
+    pickerText.textContent = "Pilih Foto Screenshot";
+    btnUpload.disabled = true;
+    hideError(error1);
+    hideError(error2);
+    stageSuccess.classList.add("hidden");
+    stage1.classList.remove("hidden");
+    orderInput.focus();
+  });
+})();
+</script>
+</body>
+</html>
