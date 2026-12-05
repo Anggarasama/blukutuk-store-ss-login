@@ -5,8 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Upload Screenshot Login — Blukutuk³ Store</title>
 <meta name="description" content="Unggah screenshot login untuk klaim garansi pesanan Blukutuk³ Store.">
+<link rel="icon" type="image/png" href="logo-circle.png">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Judul memakai Cloister Black (file lokal di fonts/, tanpa CDN).
+     Sumber: dafont "Cloister Black" by Dieter Steffmann, 100% Free. */
+  @font-face {
+    font-family: "Cloister Black";
+    src: url("fonts/CloisterBlack-subset.woff2") format("woff2");
+    font-weight: 300;
+    font-style: normal;
+    font-display: swap;
+  }
   :root {
     /* Palet AIR — biru laut dalam -> teal -> aqua. Bukan krem/coklat. */
     --bg-abyss: #031525;
@@ -30,15 +40,18 @@
     --success-border: rgba(52, 211, 153, .45);
     --radius: 20px;
   }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; min-height: 100%; overflow-x: clip;
+    background: linear-gradient(180deg, #041525 0%, #06283d 45%, #0a3d55 100%); }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    background: var(--bg-abyss);
+    background: linear-gradient(180deg, #041525 0%, #06283d 45%, #0a3d55 100%);
+    background-attachment: fixed;
     color: var(--text);
     min-height: 100vh;
+    min-height: 100dvh;
     line-height: 1.55;
     padding: 20px 16px 150px;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   /* ===== Latar laut: gradasi + gelembung + gelombang (murni CSS, ringan di HP) ===== */
@@ -89,17 +102,28 @@
   .wrap { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; }
   header { text-align: center; margin: 12px 0 24px; }
   .logo {
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
-    font-size: 28px;
-    font-weight: 800;
-    letter-spacing: .3px;
+    gap: 4px;
     color: var(--text);
     text-shadow: 0 2px 18px rgba(34, 211, 238, .35);
   }
-  .logo .drop { width: 30px; height: 30px; flex: none; filter: drop-shadow(0 0 10px rgba(34, 211, 238, .55)); }
-  .logo span { color: var(--accent); }
+  .logo-img {
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    filter: drop-shadow(0 0 16px rgba(34, 211, 238, .35));
+  }
+  .logo-title {
+    font-family: "Cloister Black", "UnifrakturMaguntia", Georgia, "Times New Roman", serif;
+    font-size: 36px;
+    font-weight: 300;
+    letter-spacing: .5px;
+    line-height: 1.1;
+    color: var(--text);
+  }
+  .logo-title > span { color: var(--accent); }
   .tagline { color: var(--muted); font-size: 14px; margin-top: 6px; }
   .flowline {
     height: 3px;
@@ -304,7 +328,8 @@
 
   @media (max-width: 380px) {
     body { padding: 16px 14px 140px; }
-    .logo { font-size: 26px; }
+    .logo-img { width: 104px; height: 104px; }
+    .logo-title { font-size: 30px; }
     .card { padding: 18px 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -339,7 +364,7 @@
 </div>
 <div class="wrap">
   <header>
-    <div class="logo"><svg class="drop" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs><path fill="url(#dg)" d="M12 2s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg>Blukutuk<span>³</span> Store</div>
+    <div class="logo"><img class="logo-img" src="logo-animated.gif" alt="Logo Blukutuk³ Store"><span class="logo-title">Blukutuk<span>³</span> Store</span></div>
     <div class="tagline">Upload Screenshot Login &bull; Klaim Garansi</div>
     <div class="flowline" aria-hidden="true"></div>
   </header>
